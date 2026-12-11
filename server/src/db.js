@@ -395,6 +395,18 @@ CREATE TABLE IF NOT EXISTS kb_ask_logs (
   created_at TEXT NOT NULL
 );
 
+-- AI 资料库修改审计
+CREATE TABLE IF NOT EXISTS ai_change_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor TEXT,
+  action TEXT NOT NULL,
+  target TEXT,
+  before_json TEXT,
+  after_json TEXT,
+  note TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS cases (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,

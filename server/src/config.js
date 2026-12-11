@@ -33,6 +33,7 @@ const config = {
   publicBaseUrl: (process.env.PUBLIC_BASE_URL || `http://localhost:${port}`).replace(/\/+$/, ''),
   siteHosts: (process.env.SITE_HOSTS || 'yfdesigns.cc,www.yfdesigns.cc').split(',').map((s) => s.trim()).filter(Boolean),
   smsWebhook: process.env.SMS_WEBHOOK || '',
+  aiToolToken: process.env.AI_TOOL_TOKEN || '',
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT || 465),

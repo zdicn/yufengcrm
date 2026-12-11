@@ -1,19 +1,128 @@
 'use strict';
 const express = require('express');
+const crypto = require('crypto');
 const kb = require('../services/kb');
+const db = require('../db');
+const config = require('../config');
 const { requireAuth, requireRole } = require('../auth');
 
 const router = express.Router();
-router.use(requireAuth);
 
-// 仅客服与管理员可见（设计师/其它角色 403）
+function aiTokenOk(req) {
+  const token = String(req.headers['x-ai-token'] || '');
+  if (!config.aiToolToken || token.length !== config.aiToolToken.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(config.aiToolToken));
+}
+
 router.use((req, res, next) => {
-  if (!['admin', 'cs'].includes(req.user.role)) return res.status(403).json({ error: '客服辅助仅对客服与管理员开放' });
-  next();
+  // AI 工具令牌只放行 /ai/* 接口，其余仍走登录态
+  if (aiTokenOk(req) && req.path.startsWith('/ai/')) {
+    req.aiTool = true;
+    return next();
+  }
+  requireAuth(req, res, () => {
+    if (!['admin', 'cs'].includes(req.user.role)) {
+      return res.status(403).json({ error: '客服辅助仅对客服与管理员开放' });
+    }
+    next();
+  });
 });
 
 router.get('/categories', (req, res) => {
   res.json({ categories: kb.CATEGORIES });
+});
+
+// ================= AI 精准操作接口（令牌或管理员） =================
+function logAi(action, target, before, after, note) {
+  db.prepare(`INSERT INTO ai_change_logs (actor, action, target, before_json, after_json, note, created_at)
+    VALUES (?,?,?,?,?,?,?)`).run(
+    'ai-tool', action, target,
+    before == null ? null : JSON.stringify(before),
+    after == null ? null : JSON.stringify(after),
+    note || null, new Date().toISOString()
+  );
+}
+
+// 1) 搜索资料：先搜再改，禁止猜 ID
+router.get('/ai/search', (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const like = `%${q}%`;
+  const rows = q
+    ? db.prepare(`SELECT id, category, title, intent, stage, tags, priority, public, updated_at,
+        substr(content, 1, 500) AS snippet FROM kb_items
+        WHERE title LIKE ? OR content LIKE ? OR tags LIKE ? ORDER BY id DESC LIMIT 50`).all(like, like, like)
+    : db.prepare('SELECT id, category, title, intent, stage, tags, priority, public, updated_at, substr(content,1,200) AS snippet FROM kb_items ORDER BY id DESC LIMIT 30').all();
+  res.json({ items: rows, count: rows.length });
+});
+
+// 2) 读取单条完整内容
+router.get('/ai/item/:id', (req, res) => {
+  const item = db.prepare('SELECT * FROM kb_items WHERE id = ?').get(Number(req.params.id));
+  if (!item) return res.status(404).json({ error: '资料不存在' });
+  res.json({ item });
+});
+
+// 3) 服务项价格列表
+router.get('/ai/prices', (req, res) => {
+  const rows = db.prepare('SELECT code, name, category_code, base_price, default_margin, demo_required FROM service_items ORDER BY id').all();
+  res.json({ prices: rows });
+});
+
+// 4) 新增 / 修改资料（修改必须给完整 title+content）
+router.post('/ai/kb', (req, res) => {
+  const b = req.body || {};
+  const actor = { id: 0, name: 'AI 工具' };
+  if (b.id) {
+    const before = db.prepare('SELECT * FROM kb_items WHERE id = ?').get(Number(b.id));
+    if (!before) return res.status(404).json({ error: '资料不存在' });
+    const r = kb.updateItem(Number(b.id), {
+      category: b.category || before.category,
+      title: b.title || before.title,
+      content: b.content || before.content,
+      tags: b.tags === undefined ? before.tags : b.tags,
+      intent: b.intent === undefined ? before.intent : b.intent,
+      stage: b.stage === undefined ? before.stage : b.stage,
+      asks: b.asks === undefined ? before.asks : b.asks,
+      priority: b.priority === undefined ? before.priority : b.priority,
+      public: b.public === undefined ? Boolean(before.public) : Boolean(b.public),
+    });
+    if (r.error) return res.status(400).json(r);
+    logAi('update_kb', `kb_items#${before.id}`, before, r.item, b.note);
+    return res.json({ item: r.item });
+  }
+  if (!b.title || !b.content) return res.status(400).json({ error: '新增资料必须提供 title 和 content' });
+  const r = kb.createItem({
+    category: b.category, title: b.title, content: b.content, tags: b.tags,
+    source: 'ai', intent: b.intent, stage: b.stage, asks: b.asks,
+    priority: b.priority, public: b.public,
+  }, actor);
+  if (r.error) return res.status(400).json(r);
+  logAi('create_kb', `kb_items#${r.item.id}`, null, r.item, b.note);
+  res.json({ item: r.item });
+});
+
+// 5) 修改服务项价格
+router.post('/ai/price', (req, res) => {
+  const { code, base_price, default_margin, note } = req.body || {};
+  const item = db.prepare('SELECT * FROM service_items WHERE code = ?').get(String(code || ''));
+  if (!item) return res.status(404).json({ error: '服务项不存在' });
+  const price = Number(base_price);
+  if (!Number.isFinite(price) || price < 0) return res.status(400).json({ error: 'base_price 必须是非负数字' });
+  const margin = default_margin === undefined ? item.default_margin : Number(default_margin);
+  if (!Number.isFinite(margin) || margin < 0) return res.status(400).json({ error: 'default_margin 必须是非负数字' });
+  db.prepare('UPDATE service_items SET base_price = ?, default_margin = ? WHERE code = ?').run(Math.round(price * 100) / 100, Math.round(margin * 100) / 100, item.code);
+  const { setSetting } = require('../services/dispatch');
+  setSetting('prices_updated_at', new Date().toISOString());
+  const after = db.prepare('SELECT * FROM service_items WHERE code = ?').get(item.code);
+  logAi('update_price', `service_items:${item.code}`, item, after, note);
+  res.json({ price: after });
+});
+
+// 6) 最近修改记录
+router.get('/ai/logs', (req, res) => {
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+  const rows = db.prepare('SELECT * FROM ai_change_logs ORDER BY id DESC LIMIT ?').all(limit);
+  res.json({ logs: rows });
 });
 
 // 检索（带上下文：可选 stage 由订单状态推导）
