@@ -12,6 +12,43 @@
       已提现 ¥{{ finance.withdrawn }} ｜ 客户余额 ¥{{ finance.customerBalance }} ｜ 设计师余额 ¥{{ finance.designerBalance }} ｜ 锁定 ¥{{ finance.locked }}
     </div>
   </el-card>
+  <el-card shadow="never" style="margin-bottom:16px" v-if="auth.isAdmin || auth.isFinance">
+    <template #header>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <b>营收统计（月 / 季 / 年）</b>
+        <div style="display:flex;gap:8px;align-items:center">
+          <el-select v-model="reportYear" style="width:110px" @change="loadReport">
+            <el-option v-for="y in years" :key="y" :label="y + ' 年'" :value="y" />
+          </el-select>
+          <el-radio-group v-model="granularity" @change="loadReport">
+            <el-radio-button value="month">月</el-radio-button>
+            <el-radio-button value="quarter">季</el-radio-button>
+            <el-radio-button value="year">年</el-radio-button>
+          </el-radio-group>
+          <el-button size="small" @click="exportReport">导出 CSV</el-button>
+        </div>
+      </div>
+    </template>
+    <el-table :data="report.rows" size="small">
+      <el-table-column prop="period" label="周期" width="100" />
+      <el-table-column label="收款"><template #default="{ row }">{{ money(row.received) }}</template></el-table-column>
+      <el-table-column label="退款"><template #default="{ row }">{{ money(row.refund) }}</template></el-table-column>
+      <el-table-column label="净收"><template #default="{ row }"><b>{{ money(row.net) }}</b></template></el-table-column>
+      <el-table-column prop="orders" label="订单数" width="80" />
+      <el-table-column label="客单价"><template #default="{ row }">{{ money(row.avg_order) }}</template></el-table-column>
+      <el-table-column label="代收代付"><template #default="{ row }">{{ money(row.pass_through) }}</template></el-table-column>
+      <el-table-column label="设计师结算"><template #default="{ row }">{{ money(row.designer_income) }}</template></el-table-column>
+      <el-table-column label="平台毛利"><template #default="{ row }"><b :style="{ color: row.platform_gross >= 0 ? '#67c23a' : '#f56c6c' }">{{ money(row.platform_gross) }}</b></template></el-table-column>
+    </el-table>
+    <div style="margin-top:10px;font-size:13px">
+      合计：收款 <b>{{ money(report.totals.net) }}</b> ｜ 订单 {{ report.totals.orders || 0 }} 单 ｜ 客单价 {{ money(report.totals.avg_order) }}
+      ｜ 代收代付 {{ money(report.totals.pass_through) }} ｜ 设计师结算 {{ money(report.totals.designer_income) }}
+      ｜ 平台毛利 <b>{{ money(report.totals.platform_gross) }}</b>
+    </div>
+    <div v-if="report.accounts?.length" style="margin-top:8px;font-size:12px;color:#909399">
+      账户收款：<span v-for="a in report.accounts" :key="a.account" style="margin-right:12px">{{ a.account }}（{{ a.type }}）{{ money(a.amount) }}</span>
+    </div>
+  </el-card>
   <el-card shadow="never">
     <template #header>
       <b>费用审计 · 变更单</b>
@@ -125,6 +162,35 @@ const totalPass = ref(0)
 const withdrawals = ref([])
 const wLoading = ref(false)
 const finance = ref({})
+const report = ref({ rows: [], totals: {}, accounts: [] })
+const nowYear = new Date().getFullYear()
+const reportYear = ref(nowYear)
+const years = [nowYear, nowYear - 1, nowYear - 2]
+const granularity = ref('month')
+
+function money(v) {
+  return '¥' + Number(v || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+async function loadReport() {
+  report.value = await api.get('/wallet/report', { params: { year: reportYear.value, granularity: granularity.value } }).catch(() => ({ rows: [], totals: {}, accounts: [] }))
+}
+
+function exportReport() {
+  const header = ['周期', '收款', '退款', '净收', '订单数', '客单价', '代收代付', '设计师结算', '平台毛利']
+  const lines = [header.join(',')]
+  for (const r of report.value.rows || []) {
+    lines.push([r.period, r.received, r.refund, r.net, r.orders, r.avg_order, r.pass_through, r.designer_income, r.platform_gross].join(','))
+  }
+  const t = report.value.totals || {}
+  lines.push(['合计', t.net, t.refund, t.net, t.orders, t.avg_order, t.pass_through, t.designer_income, t.platform_gross].join(','))
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `营收统计-${reportYear.value}-${granularity.value}.csv`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
 
 async function loadFinance() {
   finance.value = await api.get('/wallet/finance-summary').catch(() => ({}))
@@ -194,7 +260,7 @@ async function load() {
   }
 }
 
-onMounted(() => { load(); loadWithdrawals(); loadFinance() })
+onMounted(() => { load(); loadWithdrawals(); loadFinance(); if (auth.isAdmin || auth.isFinance) loadReport() })
 </script>
 
 <style scoped>

@@ -28,6 +28,87 @@ router.get('/finance-summary', requireRole('admin', 'finance'), (req, res) => {
   });
 });
 
+// 营收报表：月/季/年
+router.get('/report', requireRole('admin', 'finance'), (req, res) => {
+  const db = require('../db');
+  const dispatch = require('../services/dispatch');
+  const year = Number(req.query.year) || new Date().getFullYear();
+  const gran = ['month', 'quarter', 'year'].includes(req.query.granularity) ? req.query.granularity : 'month';
+  const start = `${year}-01-01T00:00:00.000Z`;
+  const end = `${year + 1}-01-01T00:00:00.000Z`;
+  const payRows = db.prepare('SELECT created_at, kind, amount, account FROM payments WHERE created_at >= ? AND created_at < ?').all(start, end);
+  const orderRows = db.prepare('SELECT created_at, pass_through_total FROM orders WHERE created_at >= ? AND created_at < ?').all(start, end);
+  const incomeRows = db.prepare("SELECT created_at, amount FROM wallet_txns WHERE type = 'income' AND created_at >= ? AND created_at < ?").all(start, end);
+
+  const periodOf = (iso) => {
+    const d = new Date(iso);
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    if (gran === 'year') return String(y);
+    if (gran === 'quarter') return `${y}-Q${Math.floor((m - 1) / 3) + 1}`;
+    return `${y}-${String(m).padStart(2, '0')}`;
+  };
+  const periods = [];
+  if (gran === 'month') for (let m = 1; m <= 12; m += 1) periods.push(`${year}-${String(m).padStart(2, '0')}`);
+  else if (gran === 'quarter') for (let q = 1; q <= 4; q += 1) periods.push(`${year}-Q${q}`);
+  else periods.push(String(year));
+
+  const map = {};
+  for (const p of periods) map[p] = { period: p, received: 0, refund: 0, orders: 0, pass_through: 0, designer_income: 0 };
+  for (const p of payRows) {
+    const k = periodOf(p.created_at);
+    if (!map[k]) continue;
+    if (p.kind === 'refund') map[k].refund += p.amount;
+    else map[k].received += p.amount;
+  }
+  for (const o of orderRows) {
+    const k = periodOf(o.created_at);
+    if (!map[k]) continue;
+    map[k].orders += 1;
+    map[k].pass_through += o.pass_through_total || 0;
+  }
+  for (const t of incomeRows) {
+    const k = periodOf(t.created_at);
+    if (map[k]) map[k].designer_income += t.amount;
+  }
+  const rows = periods.map((p) => {
+    const r = map[p];
+    const net = r.received - r.refund;
+    const r2 = (n) => Math.round(n * 100) / 100;
+    return {
+      period: p,
+      received: r2(r.received),
+      refund: r2(r.refund),
+      net: r2(net),
+      orders: r.orders,
+      avg_order: r.orders ? r2(net / r.orders) : 0,
+      pass_through: r2(r.pass_through),
+      designer_income: r2(r.designer_income),
+      platform_gross: r2(net - r.pass_through - r.designer_income),
+    };
+  });
+  const totals = rows.reduce((s, r) => ({
+    received: s.received + r.received, refund: s.refund + r.refund, net: s.net + r.net,
+    orders: s.orders + r.orders, pass_through: s.pass_through + r.pass_through,
+    designer_income: s.designer_income + r.designer_income, platform_gross: s.platform_gross + r.platform_gross,
+  }), { received: 0, refund: 0, net: 0, orders: 0, pass_through: 0, designer_income: 0, platform_gross: 0 });
+  totals.avg_order = totals.orders ? Math.round((totals.net / totals.orders) * 100) / 100 : 0;
+
+  let accountMap = [];
+  try { accountMap = JSON.parse(dispatch.getSetting('payment_accounts', '[]')) || []; } catch { accountMap = []; }
+  const typeOf = (name) => (accountMap.find((a) => a.name === name) || {}).type || 'other';
+  const acc = {};
+  for (const p of payRows) {
+    if (p.kind === 'refund') continue;
+    const key = p.account || '未填写';
+    acc[key] = acc[key] || { account: key, type: typeOf(key), amount: 0 };
+    acc[key].amount += p.amount;
+  }
+  const accounts = Object.values(acc).map((a) => ({ ...a, amount: Math.round(a.amount * 100) / 100 }))
+    .sort((a, b) => b.amount - a.amount);
+  res.json({ year, granularity: gran, rows, totals, accounts });
+});
+
 router.get('/withdrawals', requireRole('cs', 'admin', 'finance'), (req, res) => {
   res.json({ withdrawals: wallet.listWithdrawals(req.query.status) });
 });
