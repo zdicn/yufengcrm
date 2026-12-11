@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /portal
+Disallow: /app
+
+Sitemap: https://yfdesigns.cc/sitemap.xml

@@ -48,6 +48,7 @@ app.get('/api/meta', (req, res) => {
 
 // ---------- 前端静态资源 ----------
 const siteHtmlPath = path.join(config.webDist, 'site.html');
+const portalHtmlPath = path.join(config.webDist, 'portal.html');
 if (fs.existsSync(config.webDist)) {
   app.use(express.static(config.webDist, { index: false }));
   app.get('*', (req, res, next) => {
@@ -55,6 +56,9 @@ if (fs.existsSync(config.webDist)) {
     if (/\.(js|css|webp|jpg|jpeg|png|svg|woff2?)$/.test(req.path)) return res.status(404).end();
     const host = String(req.headers.host || '').split(':')[0];
     const wantsSite = config.siteHosts.includes(host) && fs.existsSync(siteHtmlPath);
+    if (wantsSite && fs.existsSync(portalHtmlPath) && (req.path === '/portal' || req.path.startsWith('/portal/'))) {
+      return res.sendFile(portalHtmlPath);
+    }
     res.sendFile(wantsSite ? siteHtmlPath : path.join(config.webDist, 'index.html'));
   });
 } else {

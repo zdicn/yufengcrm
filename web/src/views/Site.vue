@@ -14,6 +14,7 @@
         <a href="#process">流程</a>
         <a href="#faq" v-if="data.site?.show_faq">问答</a>
         <a href="#contact">联系</a>
+        <a href="/portal">客户登录</a>
       </nav>
       <a class="nav-cta" href="#contact">预约咨询</a>
     </header>
@@ -201,6 +202,7 @@
           <a href="#works">案例</a>
           <a href="#process">流程</a>
           <a href="#contact">联系</a>
+          <a href="/portal">客户登录</a>
           <a :href="data.adminUrl || 'https://io.yfdesigns.cc'">后台登录</a>
         </div>
       </div>
