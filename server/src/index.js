@@ -46,6 +46,23 @@ app.get('/api/meta', (req, res) => {
   res.json({ brandName: config.brandName, companyName: config.companyName, smsEnabled: row ? row.value === '1' : false });
 });
 
+// ---------- 服务落地页（服务端直出，SEO） ----------
+const seo = require('./services/seo-pages');
+function isSiteHost(req) {
+  const host = String(req.headers.host || '').split(':')[0];
+  return config.siteHosts.includes(host);
+}
+app.get(['/services', '/services/'], (req, res, next) => {
+  if (!isSiteHost(req)) return next();
+  res.type('html').send(seo.renderIndex());
+});
+app.get('/services/:slug', (req, res, next) => {
+  if (!isSiteHost(req)) return next();
+  const html = seo.renderService(req.params.slug);
+  if (!html) return res.status(404).type('html').send('<h1>服务不存在</h1><p><a href="/services">返回服务列表</a></p>');
+  res.type('html').send(html);
+});
+
 // ---------- 前端静态资源 ----------
 const siteHtmlPath = path.join(config.webDist, 'site.html');
 const portalHtmlPath = path.join(config.webDist, 'portal.html');

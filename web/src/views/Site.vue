@@ -55,7 +55,7 @@
         <div class="section-head reveal">
           <div class="eyebrow">01 — SERVICES</div>
           <h2>服务，按需组合</h2>
-          <p>26 项标准服务，也可按项目定制。价格随后台实时同步，最终以评估报价为准。</p>
+          <p>26 项标准服务，也可按项目定制。价格随后台实时同步，最终以评估报价为准。<a href="/services" style="color:#8a6d3b;white-space:nowrap">查看服务详情 →</a></p>
         </div>
         <ul class="service-list">
           <li v-for="(s, i) in data.services" :key="s.code" class="service reveal" :style="{ transitionDelay: `${Math.min(i, 8) * 40}ms` }">
@@ -203,6 +203,7 @@
           <a href="#process">流程</a>
           <a href="#contact">联系</a>
           <a href="/portal">客户登录</a>
+          <a href="/services">服务详情</a>
           <a :href="data.adminUrl || 'https://io.yfdesigns.cc'">后台登录</a>
         </div>
       </div>
