@@ -87,12 +87,33 @@ router.get('/report', requireRole('admin', 'finance'), (req, res) => {
       platform_gross: r2(net - r.pass_through - r.designer_income),
     };
   });
+
+  // 工资与其他固定费用
+  let salaryCfg = {};
+  try { salaryCfg = JSON.parse(dispatch.getSetting('salary_config', '{}')) || {}; } catch { salaryCfg = {}; }
+  const monthlySalary = (Number(salaryCfg.cs_count) || 0) * (Number(salaryCfg.cs_salary) || 0)
+    + (Number(salaryCfg.finance_count) || 0) * (Number(salaryCfg.finance_salary) || 0)
+    + (Number(salaryCfg.owner_salary) || 0);
+  const monthlyOther = (Array.isArray(salaryCfg.other_expenses) ? salaryCfg.other_expenses : [])
+    .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const monthlyCost = monthlySalary + monthlyOther;
+  const monthsPer = gran === 'month' ? 1 : gran === 'quarter' ? 3 : 12;
+  const r2 = (n) => Math.round(n * 100) / 100;
+  for (const row of rows) {
+    row.salary = r2(monthlySalary * monthsPer);
+    row.other_expense = r2(monthlyOther * monthsPer);
+    row.total_cost = r2(monthlyCost * monthsPer);
+    row.net_profit = r2(row.platform_gross - row.total_cost);
+  }
   const totals = rows.reduce((s, r) => ({
     received: s.received + r.received, refund: s.refund + r.refund, net: s.net + r.net,
     orders: s.orders + r.orders, pass_through: s.pass_through + r.pass_through,
     designer_income: s.designer_income + r.designer_income, platform_gross: s.platform_gross + r.platform_gross,
-  }), { received: 0, refund: 0, net: 0, orders: 0, pass_through: 0, designer_income: 0, platform_gross: 0 });
+    salary: s.salary + r.salary, other_expense: s.other_expense + r.other_expense,
+    total_cost: s.total_cost + r.total_cost, net_profit: s.net_profit + r.net_profit,
+  }), { received: 0, refund: 0, net: 0, orders: 0, pass_through: 0, designer_income: 0, platform_gross: 0, salary: 0, other_expense: 0, total_cost: 0, net_profit: 0 });
   totals.avg_order = totals.orders ? Math.round((totals.net / totals.orders) * 100) / 100 : 0;
+  for (const k of Object.keys(totals)) totals[k] = Math.round(totals[k] * 100) / 100;
 
   let accountMap = [];
   try { accountMap = JSON.parse(dispatch.getSetting('payment_accounts', '[]')) || []; } catch { accountMap = []; }
@@ -106,7 +127,7 @@ router.get('/report', requireRole('admin', 'finance'), (req, res) => {
   }
   const accounts = Object.values(acc).map((a) => ({ ...a, amount: Math.round(a.amount * 100) / 100 }))
     .sort((a, b) => b.amount - a.amount);
-  res.json({ year, granularity: gran, rows, totals, accounts });
+  res.json({ year, granularity: gran, rows, totals, accounts, monthly_cost: { salary: monthlySalary, other: monthlyOther, total: monthlyCost } });
 });
 
 router.get('/withdrawals', requireRole('cs', 'admin', 'finance'), (req, res) => {

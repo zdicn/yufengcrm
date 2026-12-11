@@ -209,6 +209,37 @@
     </el-card>
 
     <el-card style="margin-top:16px">
+      <template #header><b>工资与其他固定费用（用于营收报表净利）</b></template>
+      <el-form label-width="150px" style="max-width:760px">
+        <el-form-item label="客服">
+          <el-input-number v-model="salaryForm.cs_count" :min="0" :max="50" style="width:100px" />
+          <span style="margin:0 8px">人 × 月薪</span>
+          <el-input-number v-model="salaryForm.cs_salary" :min="0" :step="500" style="width:140px" />
+        </el-form-item>
+        <el-form-item label="财务">
+          <el-input-number v-model="salaryForm.finance_count" :min="0" :max="20" style="width:100px" />
+          <span style="margin:0 8px">人 × 月薪</span>
+          <el-input-number v-model="salaryForm.finance_salary" :min="0" :step="500" style="width:140px" />
+        </el-form-item>
+        <el-form-item label="老板 / 管理员月薪">
+          <el-input-number v-model="salaryForm.owner_salary" :min="0" :step="1000" style="width:160px" />
+        </el-form-item>
+        <el-form-item label="其他固定月支出">
+          <div style="width:100%">
+            <div v-for="(e, i) in salaryForm.other_expenses" :key="i" style="display:flex;gap:8px;margin-bottom:6px">
+              <el-input v-model="e.name" placeholder="如：软件订阅 / 推广" style="width:220px" size="small" />
+              <el-input-number v-model="e.amount" :min="0" :step="100" size="small" style="width:150px" />
+              <el-button size="small" link type="danger" @click="salaryForm.other_expenses.splice(i, 1)">删除</el-button>
+            </div>
+            <el-button size="small" @click="salaryForm.other_expenses.push({ name: '', amount: 0 })">+ 新增费用项</el-button>
+          </div>
+        </el-form-item>
+        <el-button type="primary" :loading="savingSalary" @click="saveSalary">保存工资与费用</el-button>
+        <span style="font-size:12px;color:#909399;margin-left:8px">营收报表会按周期自动扣除这些成本</span>
+      </el-form>
+    </el-card>
+
+    <el-card style="margin-top:16px">
       <template #header><b>AI 客服辅助（资料库问答）</b></template>
       <el-alert type="info" :closable="false" style="margin-bottom:12px"
         description="配置 OpenAI 兼容的模型接口后，客服在「客服辅助」里提问会先用本机资料库作答；库内没有时才会联网检索；AI 通用知识强制标注「需核实」。不配置模型时只做资料库关键词检索。" />
@@ -325,6 +356,8 @@ const savingMail = ref(false)
 const smtpForm = reactive({ sms_webhook: '', host: '', port: 465, secure: true, user: '', from: '', pass: '' })
 const savingPay = ref(false)
 const accounts = ref([])
+const savingSalary = ref(false)
+const salaryForm = reactive({ cs_count: 2, cs_salary: 4000, finance_count: 1, finance_salary: 5000, owner_salary: 0, other_expenses: [] })
 const payForm = reactive({
   provider: 'mock', env: 'sandbox', currency: 'CNY', overseas_rate_percent: 5, callback_url: '',
   wechat: { appid: '', mchid: '', serial: '', apiv3: '' },
@@ -467,6 +500,17 @@ async function saveAccounts() {
   loadSettings()
 }
 
+async function saveSalary() {
+  savingSalary.value = true
+  try {
+    await api.put('/settings', { salary: salaryForm })
+    ElMessage.success('工资与费用已保存')
+    loadSettings()
+  } finally {
+    savingSalary.value = false
+  }
+}
+
 async function loadSummary() {
   const s = await api.get('/stats/daily-summary').catch(() => ({ text: '', lastSent: '' }))
   summaryText.value = s.text || ''
@@ -585,6 +629,10 @@ async function loadSettings() {
     payForm.stripe.publishable = p.stripe?.publishable || ''
   }
   accounts.value = (settings.payment_accounts || []).map((a) => ({ ...a }))
+  if (settings.salary) {
+    Object.assign(salaryForm, settings.salary)
+    salaryForm.other_expenses = (settings.salary.other_expenses || []).map((e) => ({ ...e }))
+  }
   serviceItems.value = settings.service_items || []
   pricesUpdatedAt.value = settings.prices_updated_at || ''
   if (settings.allocation) {

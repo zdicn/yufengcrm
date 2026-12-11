@@ -6,6 +6,20 @@ const robot = require('../services/robot');
 const db = require('../db');
 const config = require('../config');
 
+const DEFAULT_SALARY = {
+  cs_count: 2, cs_salary: 4000,
+  finance_count: 1, finance_salary: 5000,
+  owner_salary: 0, other_expenses: [],
+};
+
+function salaryConfig() {
+  try {
+    const raw = dispatch.getSetting('salary_config', '');
+    const cfg = raw ? JSON.parse(raw) : {};
+    return { ...DEFAULT_SALARY, ...cfg, other_expenses: Array.isArray(cfg.other_expenses) ? cfg.other_expenses : [] };
+  } catch { return { ...DEFAULT_SALARY }; }
+}
+
 const DEFAULT_ACCOUNTS = [
   { name: '公司公户', type: 'company', detail: '对公账户', enabled: true },
   { name: '微信个人收款', type: 'wechat', detail: '', enabled: true },
@@ -63,6 +77,7 @@ router.get('/', requireRole('admin', 'cs'), (req, res) => {
       site: siteSettings(),
       service_items: db.prepare('SELECT * FROM service_items ORDER BY id').all(),
       payment_accounts: paymentAccounts(),
+      salary: salaryConfig(),
     });
   }
   res.json({
@@ -73,6 +88,8 @@ router.get('/', requireRole('admin', 'cs'), (req, res) => {
     sms_enabled: dispatch.getSetting('sms_enabled', '0') === '1',
     email_verify: dispatch.getSetting('email_verify', '0') === '1',
     morning_report: dispatch.getSetting('morning_report', '1') === '1',
+    payment_accounts: paymentAccounts(),
+    salary: salaryConfig(),
     sms_webhook: dispatch.getSetting('sms_webhook', config.smsWebhook || ''),
     smtp: {
       host: dispatch.getSetting('smtp_host', config.smtp.host),
@@ -147,6 +164,21 @@ router.put('/', requireRole('admin'), (req, res) => {
         enabled: a.enabled !== false,
       }));
     dispatch.setSetting('payment_accounts', JSON.stringify(list));
+  }
+  if (req.body && req.body.salary && typeof req.body.salary === 'object') {
+    const s = req.body.salary;
+    const num = (v, d) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : d);
+    const configNew = {
+      cs_count: Math.round(num(s.cs_count, 2)),
+      cs_salary: num(s.cs_salary, 4000),
+      finance_count: Math.round(num(s.finance_count, 1)),
+      finance_salary: num(s.finance_salary, 5000),
+      owner_salary: num(s.owner_salary, 0),
+      other_expenses: (Array.isArray(s.other_expenses) ? s.other_expenses : [])
+        .filter((e) => e && String(e.name || '').trim())
+        .map((e) => ({ name: String(e.name).trim().slice(0, 40), amount: num(e.amount, 0) })),
+    };
+    dispatch.setSetting('salary_config', JSON.stringify(configNew));
   }
   if (req.body && req.body.sms_webhook !== undefined) dispatch.setSetting('sms_webhook', String(req.body.sms_webhook || '').trim());
   const smtp = req.body && req.body.smtp;
@@ -266,6 +298,7 @@ router.put('/', requireRole('admin'), (req, res) => {
     email_verify: dispatch.getSetting('email_verify', '0') === '1',
     morning_report: dispatch.getSetting('morning_report', '1') === '1',
     payment_accounts: paymentAccounts(),
+    salary: salaryConfig(),
     sms_webhook: dispatch.getSetting('sms_webhook', config.smsWebhook || ''),
     smtp: {
       host: dispatch.getSetting('smtp_host', config.smtp.host),

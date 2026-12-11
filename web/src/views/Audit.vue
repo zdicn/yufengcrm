@@ -39,11 +39,16 @@
       <el-table-column label="代收代付"><template #default="{ row }">{{ money(row.pass_through) }}</template></el-table-column>
       <el-table-column label="设计师结算"><template #default="{ row }">{{ money(row.designer_income) }}</template></el-table-column>
       <el-table-column label="平台毛利"><template #default="{ row }"><b :style="{ color: row.platform_gross >= 0 ? '#67c23a' : '#f56c6c' }">{{ money(row.platform_gross) }}</b></template></el-table-column>
+      <el-table-column label="工资"><template #default="{ row }">{{ money(row.salary) }}</template></el-table-column>
+      <el-table-column label="其他费用"><template #default="{ row }">{{ money(row.other_expense) }}</template></el-table-column>
+      <el-table-column label="净利"><template #default="{ row }"><b :style="{ color: row.net_profit >= 0 ? '#67c23a' : '#f56c6c' }">{{ money(row.net_profit) }}</b></template></el-table-column>
     </el-table>
     <div style="margin-top:10px;font-size:13px">
       合计：收款 <b>{{ money(report.totals.net) }}</b> ｜ 订单 {{ report.totals.orders || 0 }} 单 ｜ 客单价 {{ money(report.totals.avg_order) }}
       ｜ 代收代付 {{ money(report.totals.pass_through) }} ｜ 设计师结算 {{ money(report.totals.designer_income) }}
       ｜ 平台毛利 <b>{{ money(report.totals.platform_gross) }}</b>
+      ｜ 工资 {{ money(report.totals.salary) }} ｜ 其他 {{ money(report.totals.other_expense) }}
+      ｜ 净利 <b :style="{ color: (report.totals.net_profit || 0) >= 0 ? '#67c23a' : '#f56c6c' }">{{ money(report.totals.net_profit) }}</b>
     </div>
     <div v-if="report.accounts?.length" style="margin-top:8px;font-size:12px;color:#909399">
       账户收款：<span v-for="a in report.accounts" :key="a.account" style="margin-right:12px">{{ a.account }}（{{ a.type }}）{{ money(a.amount) }}</span>
@@ -177,13 +182,13 @@ async function loadReport() {
 }
 
 function exportReport() {
-  const header = ['周期', '收款', '退款', '净收', '订单数', '客单价', '代收代付', '设计师结算', '平台毛利']
+  const header = ['周期', '收款', '退款', '净收', '订单数', '客单价', '代收代付', '设计师结算', '平台毛利', '工资', '其他费用', '净利']
   const lines = [header.join(',')]
   for (const r of report.value.rows || []) {
-    lines.push([r.period, r.received, r.refund, r.net, r.orders, r.avg_order, r.pass_through, r.designer_income, r.platform_gross].join(','))
+    lines.push([r.period, r.received, r.refund, r.net, r.orders, r.avg_order, r.pass_through, r.designer_income, r.platform_gross, r.salary, r.other_expense, r.net_profit].join(','))
   }
   const t = report.value.totals || {}
-  lines.push(['合计', t.net, t.refund, t.net, t.orders, t.avg_order, t.pass_through, t.designer_income, t.platform_gross].join(','))
+  lines.push(['合计', t.net, t.refund, t.net, t.orders, t.avg_order, t.pass_through, t.designer_income, t.platform_gross, t.salary, t.other_expense, t.net_profit].join(','))
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
