@@ -6,6 +6,22 @@ const robot = require('../services/robot');
 const db = require('../db');
 const config = require('../config');
 
+const DEFAULT_ACCOUNTS = [
+  { name: '公司公户', type: 'company', detail: '对公账户', enabled: true },
+  { name: '微信个人收款', type: 'wechat', detail: '', enabled: true },
+  { name: '支付宝个人', type: 'alipay', detail: '', enabled: true },
+  { name: '个人银行卡', type: 'card', detail: '', enabled: true },
+];
+
+function paymentAccounts() {
+  try {
+    const raw = dispatch.getSetting('payment_accounts', '');
+    const list = raw ? JSON.parse(raw) : DEFAULT_ACCOUNTS;
+    return Array.isArray(list) ? list : DEFAULT_ACCOUNTS;
+  } catch { return DEFAULT_ACCOUNTS; }
+}
+
+
 const router = express.Router();
 router.use(requireAuth);
 
@@ -46,6 +62,7 @@ router.get('/', requireRole('admin', 'cs'), (req, res) => {
       allocation: allocationSettings(),
       site: siteSettings(),
       service_items: db.prepare('SELECT * FROM service_items ORDER BY id').all(),
+      payment_accounts: paymentAccounts(),
     });
   }
   res.json({
@@ -120,6 +137,17 @@ router.put('/', requireRole('admin'), (req, res) => {
   if (req.body && req.body.sms_enabled !== undefined) dispatch.setSetting('sms_enabled', req.body.sms_enabled ? '1' : '0');
   if (req.body && req.body.email_verify !== undefined) dispatch.setSetting('email_verify', req.body.email_verify ? '1' : '0');
   if (req.body && req.body.morning_report !== undefined) dispatch.setSetting('morning_report', req.body.morning_report ? '1' : '0');
+  if (req.body && Array.isArray(req.body.payment_accounts)) {
+    const list = req.body.payment_accounts
+      .filter((a) => a && String(a.name || '').trim())
+      .map((a) => ({
+        name: String(a.name).trim().slice(0, 40),
+        type: ['company', 'wechat', 'alipay', 'card'].includes(a.type) ? a.type : 'company',
+        detail: String(a.detail || '').trim().slice(0, 120),
+        enabled: a.enabled !== false,
+      }));
+    dispatch.setSetting('payment_accounts', JSON.stringify(list));
+  }
   if (req.body && req.body.sms_webhook !== undefined) dispatch.setSetting('sms_webhook', String(req.body.sms_webhook || '').trim());
   const smtp = req.body && req.body.smtp;
   if (smtp && typeof smtp === 'object') {
@@ -237,6 +265,7 @@ router.put('/', requireRole('admin'), (req, res) => {
     sms_enabled: dispatch.getSetting('sms_enabled', '0') === '1',
     email_verify: dispatch.getSetting('email_verify', '0') === '1',
     morning_report: dispatch.getSetting('morning_report', '1') === '1',
+    payment_accounts: paymentAccounts(),
     sms_webhook: dispatch.getSetting('sms_webhook', config.smsWebhook || ''),
     smtp: {
       host: dispatch.getSetting('smtp_host', config.smtp.host),

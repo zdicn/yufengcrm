@@ -184,6 +184,31 @@
     </el-card>
 
     <el-card style="margin-top:16px">
+      <template #header><b>收款账户（公户 / 个人）</b></template>
+      <el-table :data="accounts" size="small">
+        <el-table-column label="账户名称"><template #default="{ row }"><el-input v-model="row.name" size="small" /></template></el-table-column>
+        <el-table-column label="类型" width="140">
+          <template #default="{ row }">
+            <el-select v-model="row.type" size="small">
+              <el-option label="公司公户" value="company" />
+              <el-option label="微信个人" value="wechat" />
+              <el-option label="支付宝个人" value="alipay" />
+              <el-option label="个人银行卡" value="card" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="账号/备注"><template #default="{ row }"><el-input v-model="row.detail" size="small" placeholder="尾号或收款说明" /></template></el-table-column>
+        <el-table-column label="启用" width="70"><template #default="{ row }"><el-switch v-model="row.enabled" size="small" /></template></el-table-column>
+        <el-table-column width="60"><template #default="{ $index }"><el-button link type="danger" size="small" @click="accounts.splice($index, 1)">删除</el-button></template></el-table-column>
+      </el-table>
+      <div style="margin-top:8px">
+        <el-button size="small" @click="accounts.push({ name: '', type: 'company', detail: '', enabled: true })">+ 新增账户</el-button>
+        <el-button size="small" type="primary" @click="saveAccounts">保存账户</el-button>
+        <span style="font-size:12px;color:#909399;margin-left:8px">客服登记收款时从这里选；企业客户走公户，个人客户可走个人账户</span>
+      </div>
+    </el-card>
+
+    <el-card style="margin-top:16px">
       <template #header><b>AI 客服辅助（资料库问答）</b></template>
       <el-alert type="info" :closable="false" style="margin-bottom:12px"
         description="配置 OpenAI 兼容的模型接口后，客服在「客服辅助」里提问会先用本机资料库作答；库内没有时才会联网检索；AI 通用知识强制标注「需核实」。不配置模型时只做资料库关键词检索。" />
@@ -299,6 +324,7 @@ const morningReport = ref(true)
 const savingMail = ref(false)
 const smtpForm = reactive({ sms_webhook: '', host: '', port: 465, secure: true, user: '', from: '', pass: '' })
 const savingPay = ref(false)
+const accounts = ref([])
 const payForm = reactive({
   provider: 'mock', env: 'sandbox', currency: 'CNY', overseas_rate_percent: 5, callback_url: '',
   wechat: { appid: '', mchid: '', serial: '', apiv3: '' },
@@ -435,6 +461,12 @@ async function savePay() {
   }
 }
 
+async function saveAccounts() {
+  await api.put('/settings', { payment_accounts: accounts.value })
+  ElMessage.success('收款账户已保存')
+  loadSettings()
+}
+
 async function loadSummary() {
   const s = await api.get('/stats/daily-summary').catch(() => ({ text: '', lastSent: '' }))
   summaryText.value = s.text || ''
@@ -535,8 +567,7 @@ async function loadSettings() {
     smtpForm.from = settings.smtp.from || ''
     smtpForm.pass = ''
   }
-  if (settings.payment) {
-    const p = settings.payment
+  if (settings.payment) {    const p = settings.payment
     payForm.provider = p.provider || 'mock'
     payForm.env = p.env || 'sandbox'
     payForm.currency = p.currency || 'CNY'
@@ -553,6 +584,7 @@ async function loadSettings() {
     payForm.stripe.secret = ''
     payForm.stripe.publishable = p.stripe?.publishable || ''
   }
+  accounts.value = (settings.payment_accounts || []).map((a) => ({ ...a }))
   serviceItems.value = settings.service_items || []
   pricesUpdatedAt.value = settings.prices_updated_at || ''
   if (settings.allocation) {

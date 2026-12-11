@@ -537,7 +537,11 @@
         <el-form-item label="实收金额" required>
           <el-input-number v-model="changePayForm.amount" :min="0" :precision="2" style="width:100%" />
         </el-form-item>
-        <el-form-item label="收款方式"><el-input v-model="changePayForm.account" placeholder="微信 / 支付宝 / 银行卡" /></el-form-item>
+        <el-form-item label="收款方式">
+          <el-select v-model="changePayForm.account" filterable allow-create placeholder="选择收款账户" style="width:100%">
+            <el-option v-for="a in payAccounts.filter((x) => x.enabled)" :key="a.name" :label="a.detail ? `${a.name}（${a.detail}）` : a.name" :value="a.name" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="凭证截图" required>
           <input type="file" accept="image/*" @change="onChangePayFile" />
           <div v-if="changePayForm.fileName" style="font-size:12px;color:#909399">已选择：{{ changePayForm.fileName }}</div>
@@ -556,7 +560,9 @@
           <el-input-number v-model="payForm.amount" :min="0" :precision="2" style="width:100%" />
         </el-form-item>
         <el-form-item label="收款方式">
-          <el-input v-model="payForm.account" placeholder="微信收款码 / 支付宝 / 银行卡" />
+          <el-select v-model="payForm.account" filterable allow-create placeholder="选择收款账户" style="width:100%">
+            <el-option v-for="a in payAccounts.filter((x) => x.enabled)" :key="a.name" :label="a.detail ? `${a.name}（${a.detail}）` : a.name" :value="a.name" />
+          </el-select>
         </el-form-item>
         <el-form-item label="凭证截图" required>
           <input type="file" accept="image/*" @change="onVoucherChange" />
@@ -695,6 +701,7 @@ const payKind = ref('deposit')
 const submitStage = ref('demo')
 const assignWorker = ref(null)
 const payForm = reactive({ amount: 0, account: '', file: null, fileName: '', fileId: null })
+const payAccounts = ref([])
 const quoteForm = reactive({ customer_price: 0, margin: 0 })
 const submitForm = reactive({ link: '', note: '' })
 const disputeForm = reactive({ demand: '', basis: '', expected: '' })
@@ -953,7 +960,7 @@ function openPay(kind) {
     amount = Math.round((detail.value.order.customer_price - paid) * 100) / 100
   }
   payForm.amount = Math.max(0, amount)
-  payForm.account = ''
+  payForm.account = (payAccounts.value.find((a) => a.enabled) || {}).name || ''
   payForm.file = null
   payForm.fileName = ''
   payForm.fileId = null
@@ -1100,7 +1107,7 @@ function openChangePay(row) {
   changePayForm.changeId = row.id
   changePayForm.delta = row.delta_amount
   changePayForm.amount = row.delta_amount
-  changePayForm.account = ''
+  changePayForm.account = (payAccounts.value.find((a) => a.enabled) || {}).name || ''
   changePayForm.file = null
   changePayForm.fileName = ''
   changePayVisible.value = true
@@ -1337,6 +1344,7 @@ function exportCsv() {
 onMounted(async () => {
   if (route.query.status) filters.status = String(route.query.status)
   if (route.query.q) filters.q = String(route.query.q)
+  api.get('/settings').then((s) => { payAccounts.value = s.payment_accounts || [] }).catch(() => {})
   load(1)
   const meta = await api.get('/orders/meta/workers').catch(() => ({ workers: [] }))
   workers.value = meta.workers || []
