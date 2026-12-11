@@ -214,18 +214,18 @@
         <el-form-item label="客服">
           <span style="margin-right:6px">预算</span>
           <el-input-number v-model="salaryForm.cs_count" :min="0" :max="50" style="width:90px" />
-          <span style="margin:0 6px">人，实际在岗</span>
-          <el-input-number v-model="salaryForm.cs_actual" :min="0" :max="50" style="width:90px" />
           <span style="margin:0 6px">人 × 月薪</span>
           <el-input-number v-model="salaryForm.cs_salary" :min="0" :step="500" style="width:140px" />
         </el-form-item>
         <el-form-item label="财务">
           <span style="margin-right:6px">预算</span>
           <el-input-number v-model="salaryForm.finance_count" :min="0" :max="20" style="width:90px" />
-          <span style="margin:0 6px">人，实际在岗</span>
-          <el-input-number v-model="salaryForm.finance_actual" :min="0" :max="20" style="width:90px" />
           <span style="margin:0 6px">人 × 月薪</span>
           <el-input-number v-model="salaryForm.finance_salary" :min="0" :step="500" style="width:140px" />
+        </el-form-item>
+        <el-form-item label="实际工资合计">
+          <b style="color:#e6a23c">¥{{ Number(salaryActual).toLocaleString('zh-CN') }}</b>
+          <span style="font-size:12px;color:#909399;margin-left:8px">人员管理里给员工填月薪后自动汇总，无需手填</span>
         </el-form-item>
         <el-form-item label="老板 / 管理员月薪">
           <el-input-number v-model="salaryForm.owner_salary" :min="0" :step="1000" style="width:160px" />
@@ -362,6 +362,7 @@ const savingMail = ref(false)
 const smtpForm = reactive({ sms_webhook: '', host: '', port: 465, secure: true, user: '', from: '', pass: '' })
 const savingPay = ref(false)
 const accounts = ref([])
+const salaryActual = ref(0)
 const savingSalary = ref(false)
 const salaryForm = reactive({ cs_count: 2, cs_actual: 0, cs_salary: 4000, finance_count: 1, finance_actual: 0, finance_salary: 5000, owner_salary: 0, other_expenses: [] })
 const payForm = reactive({
@@ -639,6 +640,7 @@ async function loadSettings() {
     Object.assign(salaryForm, settings.salary)
     salaryForm.other_expenses = (settings.salary.other_expenses || []).map((e) => ({ ...e }))
   }
+  salaryActual.value = Number(settings.salary_actual_total) || 0
   serviceItems.value = settings.service_items || []
   pricesUpdatedAt.value = settings.prices_updated_at || ''
   if (settings.allocation) {

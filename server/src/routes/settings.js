@@ -90,6 +90,7 @@ router.get('/', requireRole('admin', 'cs'), (req, res) => {
     morning_report: dispatch.getSetting('morning_report', '1') === '1',
     payment_accounts: paymentAccounts(),
     salary: salaryConfig(),
+    salary_actual_total: db.prepare("SELECT COALESCE(SUM(salary),0) AS s FROM users WHERE status = 'active' AND role IN ('cs','finance','admin')").get().s,
     sms_webhook: dispatch.getSetting('sms_webhook', config.smsWebhook || ''),
     smtp: {
       host: dispatch.getSetting('smtp_host', config.smtp.host),
@@ -301,6 +302,7 @@ router.put('/', requireRole('admin'), (req, res) => {
     morning_report: dispatch.getSetting('morning_report', '1') === '1',
     payment_accounts: paymentAccounts(),
     salary: salaryConfig(),
+    salary_actual_total: db.prepare("SELECT COALESCE(SUM(salary),0) AS s FROM users WHERE status = 'active' AND role IN ('cs','finance','admin')").get().s,
     sms_webhook: dispatch.getSetting('sms_webhook', config.smsWebhook || ''),
     smtp: {
       host: dispatch.getSetting('smtp_host', config.smtp.host),

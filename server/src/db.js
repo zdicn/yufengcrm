@@ -504,6 +504,7 @@ for (const sql of [
   'ALTER TABLE customers ADD COLUMN contact_time TEXT',
   'ALTER TABLE customers ADD COLUMN preferences TEXT',
   'ALTER TABLE customers ADD COLUMN pain_points TEXT',
+  'ALTER TABLE users ADD COLUMN salary REAL NOT NULL DEFAULT 0',
 ]) {
   try { db.exec(sql); } catch { /* 已存在 */ }
 }

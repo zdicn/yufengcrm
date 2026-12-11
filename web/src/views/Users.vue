@@ -61,6 +61,9 @@
             <span v-else style="color:#c0c4cc">-</span>
           </template>
         </el-table-column>
+        <el-table-column v-if="auth.isAdmin" label="月薪" width="100">
+          <template #default="{ row }">{{ row.salary ? '¥' + Number(row.salary).toLocaleString('zh-CN') : '-' }}</template>
+        </el-table-column>
         <el-table-column label="得分" width="70">
           <template #default="{ row }">
             <b v-if="row.role === 'worker'" :style="{ color: (row.score || 0) >= 0 ? '#67c23a' : '#f56c6c' }">{{ row.score ?? '-' }}</b>
@@ -127,6 +130,7 @@
         <el-form-item label="微信"><el-input v-model="form.wechat" /></el-form-item>
         <el-form-item label="擅长品类"><el-input v-model="form.skills" placeholder="如：LOGO / 包装 / 电商主图" /></el-form-item>
         <el-form-item label="入职时间"><el-input v-model="form.joined_at" placeholder="2025-06-01" /></el-form-item>
+        <el-form-item label="月薪"><el-input-number v-model="form.salary" :min="0" :step="500" style="width:180px" /><span style="font-size:12px;color:#909399;margin-left:8px">用于财务营收报表实际工资</span></el-form-item>
         <el-form-item label="收款信息"><el-input v-model="form.pay_info" placeholder="支付宝 / 银行卡（结算用）" /></el-form-item>
       </el-form>
       <template #footer>
@@ -215,7 +219,7 @@ const reviewTargetId = ref(null)
 const reviewTargetName = ref('')
 const reviewForm = reactive({ rating: 5, tags: [], custom: '', note: '' })
 const WORKER_TAGS = ['交付稳', '技术强', '沟通差', '拖后腿', '情绪不稳定', '靠谱', '需要盯']
-const form = reactive({ id: null, username: '', name: '', role: 'worker', password: '', wecom_userid: '', phone: '', wechat: '', skills: '', joined_at: '', pay_info: '' })
+const form = reactive({ id: null, username: '', name: '', role: 'worker', password: '', wecom_userid: '', phone: '', wechat: '', skills: '', joined_at: '', pay_info: '', salary: 0 })
 
 async function load(p = page.value) {
   page.value = p
@@ -234,8 +238,8 @@ async function load(p = page.value) {
 
 function openDialog(row) {
   Object.assign(form, row
-    ? { id: row.id, username: row.username, name: row.name, role: row.role, password: '', wecom_userid: row.wecom_userid || '', phone: row.phone || '', wechat: row.wechat || '', skills: row.skills || '', joined_at: row.joined_at || '', pay_info: row.pay_info || '' }
-    : { id: null, username: '', name: '', role: 'worker', password: '', wecom_userid: '', phone: '', wechat: '', skills: '', joined_at: '', pay_info: '' })
+    ? { id: row.id, username: row.username, name: row.name, role: row.role, password: '', wecom_userid: row.wecom_userid || '', phone: row.phone || '', wechat: row.wechat || '', skills: row.skills || '', joined_at: row.joined_at || '', pay_info: row.pay_info || '', salary: Number(row.salary) || 0 }
+    : { id: null, username: '', name: '', role: 'worker', password: '', wecom_userid: '', phone: '', wechat: '', skills: '', joined_at: '', pay_info: '', salary: 0 })
   dialogVisible.value = true
 }
 
@@ -294,7 +298,7 @@ async function submit() {
       await api.put(`/users/${form.id}`, {
         name: form.name, role: form.role,
         wecom_userid: form.wecom_userid, phone: form.phone, wechat: form.wechat,
-        skills: form.skills, joined_at: form.joined_at, pay_info: form.pay_info,
+        skills: form.skills, joined_at: form.joined_at, pay_info: form.pay_info, salary: form.salary,
         password: form.password || undefined,
         confirm_password: confirmPassword,
       })

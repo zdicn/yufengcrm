@@ -97,11 +97,12 @@ router.get('/report', requireRole('admin', 'finance'), (req, res) => {
     owner_salary: 0, other_expenses: [], ...salaryCfg,
   };
   const salaryMode = req.query.mode === 'budget' ? 'budget' : 'actual';
-  const csCount = salaryMode === 'budget' ? (Number(salaryCfg.cs_count) || 0) : (Number(salaryCfg.cs_actual) || 0);
-  const finCount = salaryMode === 'budget' ? (Number(salaryCfg.finance_count) || 0) : (Number(salaryCfg.finance_actual) || 0);
-  const monthlySalary = csCount * (Number(salaryCfg.cs_salary) || 0)
-    + finCount * (Number(salaryCfg.finance_salary) || 0)
-    + (Number(salaryCfg.owner_salary) || 0);
+  const actualStaffSalary = db.prepare("SELECT COALESCE(SUM(salary),0) AS s FROM users WHERE status = 'active' AND role IN ('cs','finance','admin')").get().s;
+  const budgetSalary = (Number(salaryCfg.cs_count) || 0) * (Number(salaryCfg.cs_salary) || 0)
+    + (Number(salaryCfg.finance_count) || 0) * (Number(salaryCfg.finance_salary) || 0);
+  const monthlySalary = salaryMode === 'budget'
+    ? budgetSalary + (Number(salaryCfg.owner_salary) || 0)
+    : actualStaffSalary + (Number(salaryCfg.owner_salary) || 0);
   const monthlyOther = (Array.isArray(salaryCfg.other_expenses) ? salaryCfg.other_expenses : [])
     .reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const monthlyCost = monthlySalary + monthlyOther;

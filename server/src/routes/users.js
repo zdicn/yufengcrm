@@ -34,7 +34,7 @@ function designerMetrics(id) {
 
 router.get('/', requireRole('admin', 'cs'), (req, res) => {
   const { role, q, skill, page = 1, pageSize = 20 } = req.query;
-  const cols = 'u.id, u.username, u.name, u.role, u.wecom_userid, u.phone, u.wechat, u.skills, u.joined_at, u.pay_info, u.status, u.created_at, u.online_start, u.online_end, u.work_days, u.online_note, r.tags AS review_tags, r.rating AS review_rating';
+  const cols = 'u.id, u.username, u.name, u.role, u.wecom_userid, u.phone, u.wechat, u.skills, u.joined_at, u.pay_info, u.salary, u.status, u.created_at, u.online_start, u.online_end, u.work_days, u.online_note, r.tags AS review_tags, r.rating AS review_rating';
   const join = "LEFT JOIN cs_reviews r ON r.target_type = 'worker' AND r.target_id = u.id";
   let where = ' WHERE 1=1';
   const params = [];
@@ -46,6 +46,7 @@ router.get('/', requireRole('admin', 'cs'), (req, res) => {
   const size = Math.min(100, Math.max(1, Number(pageSize)));
   const rows = db.prepare(`SELECT ${cols} FROM users u ${join} ${where} ORDER BY u.id DESC LIMIT ${size} OFFSET ${(p - 1) * size}`).all(...params);
   for (const u of rows) {
+    if (req.user.role !== 'admin') delete u.salary;
     u.online_now = u.role === 'worker' ? isOnline(u) : false;
     if (u.role !== 'worker') continue;
     const m = designerMetrics(u.id);
@@ -57,16 +58,16 @@ router.get('/', requireRole('admin', 'cs'), (req, res) => {
 });
 
 router.post('/', requireRole('admin'), (req, res) => {
-  const { username, name, role, password, wecom_userid, phone, wechat, skills, joined_at, pay_info } = req.body || {};
+  const { username, name, role, password, wecom_userid, phone, wechat, skills, joined_at, pay_info, salary } = req.body || {};
   if (!username || !name || !role) return res.status(400).json({ error: '账号、姓名、角色为必填' });
   if (!['admin', 'cs', 'worker', 'finance'].includes(role)) return res.status(400).json({ error: '角色不合法' });
   const exists = db.prepare('SELECT id FROM users WHERE username = ?').get(String(username).trim());
   if (exists) return res.status(400).json({ error: '账号已存在' });
-  const info = db.prepare(`INSERT INTO users (username, password_hash, name, role, wecom_userid, phone, wechat, skills, joined_at, pay_info, status, created_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,'active',?)`)
+  const info = db.prepare(`INSERT INTO users (username, password_hash, name, role, wecom_userid, phone, wechat, skills, joined_at, pay_info, salary, status, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,'active',?)`)
     .run(String(username).trim(), password ? hashPassword(String(password)) : null, String(name).trim(), role,
       wecom_userid ? String(wecom_userid).trim() : null, phone || null, wechat || null, skills || null,
-      joined_at || null, pay_info || null, new Date().toISOString());
+      joined_at || null, pay_info || null, Math.max(0, Number(salary) || 0), new Date().toISOString());
   res.json({ id: Number(info.lastInsertRowid) });
 });
 
@@ -79,7 +80,7 @@ router.put('/:id', requireRole('admin'), (req, res) => {
   if (sensitive && !verifyUserPassword(req.user.id, body.confirm_password)) {
     return res.status(400).json({ error: '二次确认失败：请输入正确的登录密码' });
   }
-  const { name, role, wecom_userid, phone, wechat, skills, joined_at, pay_info, status, password } = body;
+  const { name, role, wecom_userid, phone, wechat, skills, joined_at, pay_info, status, password, salary } = body;
   if (role && !['admin', 'cs', 'worker', 'finance'].includes(role)) return res.status(400).json({ error: '角色不合法' });
   db.prepare(`UPDATE users SET
       name = COALESCE(?, name),
@@ -90,11 +91,13 @@ router.put('/:id', requireRole('admin'), (req, res) => {
       skills = COALESCE(?, skills),
       joined_at = COALESCE(?, joined_at),
       pay_info = COALESCE(?, pay_info),
+      salary = COALESCE(?, salary),
       status = COALESCE(?, status),
       password_hash = COALESCE(?, password_hash)
     WHERE id = ?`)
     .run(name ?? null, role ?? null, wecom_userid === undefined ? null : (wecom_userid || null),
       phone ?? null, wechat ?? null, skills ?? null, joined_at ?? null, pay_info ?? null,
+      salary === undefined ? null : Math.max(0, Number(salary) || 0),
       status ?? null, password ? hashPassword(String(password)) : null, id);
   res.json({ ok: true });
 });
