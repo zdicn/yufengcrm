@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="yg" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#C9A96A"/>
+      <stop offset="1" stop-color="#E2C98F"/>
+    </linearGradient>
+  </defs>
+  <!-- 御风：一道果断上扬的主笔 + 一笔短辅，构成"风过留痕、凌云而上"的动势。
+       笔画加粗、间距拉开，保证小尺寸下依然清晰有辨识度。 -->
+  <path d="M10 36 C 20 34, 30 27, 36 15"
+        fill="none" stroke="url(#yg)" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M10 36 C 17 34.5, 24 30, 29 23.5"
+        fill="none" stroke="url(#yg)" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <!-- 起笔的墨点，压住画面重心 -->
+  <circle cx="10" cy="36" r="3" fill="url(#yg)"/>
+</svg>

@@ -1,0 +1,13 @@
+{
+  "name": "wecom-crm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "基于企业微信的 CRM 订单管理系统（派单 / 跟单 / 结单 / 查单 + 人员管理）",
+  "scripts": {
+    "setup": "pnpm install && pnpm -C web build",
+    "build": "pnpm -C web build",
+    "start": "node server/src/index.js",
+    "dev:server": "node --watch server/src/index.js",
+    "dev:web": "pnpm -C web dev"
+  }
+}
