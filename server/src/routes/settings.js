@@ -7,8 +7,8 @@ const db = require('../db');
 const config = require('../config');
 
 const DEFAULT_SALARY = {
-  cs_count: 2, cs_salary: 4000,
-  finance_count: 1, finance_salary: 5000,
+  cs_count: 2, cs_actual: 0, cs_salary: 4000,
+  finance_count: 1, finance_actual: 0, finance_salary: 5000,
   owner_salary: 0, other_expenses: [],
 };
 
@@ -170,8 +170,10 @@ router.put('/', requireRole('admin'), (req, res) => {
     const num = (v, d) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : d);
     const configNew = {
       cs_count: Math.round(num(s.cs_count, 2)),
+      cs_actual: Math.round(num(s.cs_actual, 0)),
       cs_salary: num(s.cs_salary, 4000),
       finance_count: Math.round(num(s.finance_count, 1)),
+      finance_actual: Math.round(num(s.finance_actual, 0)),
       finance_salary: num(s.finance_salary, 5000),
       owner_salary: num(s.owner_salary, 0),
       other_expenses: (Array.isArray(s.other_expenses) ? s.other_expenses : [])

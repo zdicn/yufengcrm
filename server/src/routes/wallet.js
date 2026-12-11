@@ -88,11 +88,19 @@ router.get('/report', requireRole('admin', 'finance'), (req, res) => {
     };
   });
 
-  // 工资与其他固定费用
+  // 工资与其他固定费用（actual=实际在岗，budget=预算编制）
   let salaryCfg = {};
   try { salaryCfg = JSON.parse(dispatch.getSetting('salary_config', '{}')) || {}; } catch { salaryCfg = {}; }
-  const monthlySalary = (Number(salaryCfg.cs_count) || 0) * (Number(salaryCfg.cs_salary) || 0)
-    + (Number(salaryCfg.finance_count) || 0) * (Number(salaryCfg.finance_salary) || 0)
+  salaryCfg = {
+    cs_count: 2, cs_actual: 0, cs_salary: 4000,
+    finance_count: 1, finance_actual: 0, finance_salary: 5000,
+    owner_salary: 0, other_expenses: [], ...salaryCfg,
+  };
+  const salaryMode = req.query.mode === 'budget' ? 'budget' : 'actual';
+  const csCount = salaryMode === 'budget' ? (Number(salaryCfg.cs_count) || 0) : (Number(salaryCfg.cs_actual) || 0);
+  const finCount = salaryMode === 'budget' ? (Number(salaryCfg.finance_count) || 0) : (Number(salaryCfg.finance_actual) || 0);
+  const monthlySalary = csCount * (Number(salaryCfg.cs_salary) || 0)
+    + finCount * (Number(salaryCfg.finance_salary) || 0)
     + (Number(salaryCfg.owner_salary) || 0);
   const monthlyOther = (Array.isArray(salaryCfg.other_expenses) ? salaryCfg.other_expenses : [])
     .reduce((s, e) => s + (Number(e.amount) || 0), 0);
@@ -127,7 +135,7 @@ router.get('/report', requireRole('admin', 'finance'), (req, res) => {
   }
   const accounts = Object.values(acc).map((a) => ({ ...a, amount: Math.round(a.amount * 100) / 100 }))
     .sort((a, b) => b.amount - a.amount);
-  res.json({ year, granularity: gran, rows, totals, accounts, monthly_cost: { salary: monthlySalary, other: monthlyOther, total: monthlyCost } });
+  res.json({ year, granularity: gran, mode: salaryMode, rows, totals, accounts, monthly_cost: { salary: monthlySalary, other: monthlyOther, total: monthlyCost } });
 });
 
 router.get('/withdrawals', requireRole('cs', 'admin', 'finance'), (req, res) => {

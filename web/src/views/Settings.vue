@@ -212,13 +212,19 @@
       <template #header><b>工资与其他固定费用（用于营收报表净利）</b></template>
       <el-form label-width="150px" style="max-width:760px">
         <el-form-item label="客服">
-          <el-input-number v-model="salaryForm.cs_count" :min="0" :max="50" style="width:100px" />
-          <span style="margin:0 8px">人 × 月薪</span>
+          <span style="margin-right:6px">预算</span>
+          <el-input-number v-model="salaryForm.cs_count" :min="0" :max="50" style="width:90px" />
+          <span style="margin:0 6px">人，实际在岗</span>
+          <el-input-number v-model="salaryForm.cs_actual" :min="0" :max="50" style="width:90px" />
+          <span style="margin:0 6px">人 × 月薪</span>
           <el-input-number v-model="salaryForm.cs_salary" :min="0" :step="500" style="width:140px" />
         </el-form-item>
         <el-form-item label="财务">
-          <el-input-number v-model="salaryForm.finance_count" :min="0" :max="20" style="width:100px" />
-          <span style="margin:0 8px">人 × 月薪</span>
+          <span style="margin-right:6px">预算</span>
+          <el-input-number v-model="salaryForm.finance_count" :min="0" :max="20" style="width:90px" />
+          <span style="margin:0 6px">人，实际在岗</span>
+          <el-input-number v-model="salaryForm.finance_actual" :min="0" :max="20" style="width:90px" />
+          <span style="margin:0 6px">人 × 月薪</span>
           <el-input-number v-model="salaryForm.finance_salary" :min="0" :step="500" style="width:140px" />
         </el-form-item>
         <el-form-item label="老板 / 管理员月薪">
@@ -357,7 +363,7 @@ const smtpForm = reactive({ sms_webhook: '', host: '', port: 465, secure: true, 
 const savingPay = ref(false)
 const accounts = ref([])
 const savingSalary = ref(false)
-const salaryForm = reactive({ cs_count: 2, cs_salary: 4000, finance_count: 1, finance_salary: 5000, owner_salary: 0, other_expenses: [] })
+const salaryForm = reactive({ cs_count: 2, cs_actual: 0, cs_salary: 4000, finance_count: 1, finance_actual: 0, finance_salary: 5000, owner_salary: 0, other_expenses: [] })
 const payForm = reactive({
   provider: 'mock', env: 'sandbox', currency: 'CNY', overseas_rate_percent: 5, callback_url: '',
   wechat: { appid: '', mchid: '', serial: '', apiv3: '' },

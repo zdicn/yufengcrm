@@ -25,6 +25,10 @@
             <el-radio-button value="quarter">季</el-radio-button>
             <el-radio-button value="year">年</el-radio-button>
           </el-radio-group>
+          <el-radio-group v-model="salaryMode" @change="loadReport">
+            <el-radio-button value="actual">实际成本</el-radio-button>
+            <el-radio-button value="budget">预算成本</el-radio-button>
+          </el-radio-group>
           <el-button size="small" @click="exportReport">导出 CSV</el-button>
         </div>
       </div>
@@ -172,13 +176,14 @@ const nowYear = new Date().getFullYear()
 const reportYear = ref(nowYear)
 const years = [nowYear, nowYear - 1, nowYear - 2]
 const granularity = ref('month')
+const salaryMode = ref('actual')
 
 function money(v) {
   return '¥' + Number(v || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 async function loadReport() {
-  report.value = await api.get('/wallet/report', { params: { year: reportYear.value, granularity: granularity.value } }).catch(() => ({ rows: [], totals: {}, accounts: [] }))
+  report.value = await api.get('/wallet/report', { params: { year: reportYear.value, granularity: granularity.value, mode: salaryMode.value } }).catch(() => ({ rows: [], totals: {}, accounts: [] }))
 }
 
 function exportReport() {
